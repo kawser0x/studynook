@@ -1,73 +1,63 @@
-# 📚 StudyNook – Library Study Room Booking Platform
+# StudyNook
 
-**Live Website URL:** [https://studynook-hazel.vercel.app/](https://studynook-hazel.vercel.app/)  
-**Frontend GitHub Repository:** [https://github.com/kawser0x/studynook](https://github.com/kawser0x/studynook)  
-**Backend GitHub Repository:** [https://github.com/kawser0x/studynook-server](https://github.com/kawser0x/studynook-server)
+[Live site](https://studynook-hazel.vercel.app/) · [Booking API repository](https://github.com/kawser0x/studynook-server) · [Case study](https://portfolio-k-five.vercel.app/projects/studynook)
 
-StudyNook is a modern full-stack web application designed for university students and library users to browse, search, filter, and reserve private study rooms and collaborative hubs. Built with Next.js App Router and an Express/MongoDB backend, the platform features automated time-conflict prevention, owner-only listing management, secure JWT authentication in HTTP-only cookies, and personalized reservation dashboards.
+Students filter rooms by amenities, choose a date and compare hourly costs. Room owners manage their own listings, and students can review or cancel reservations from their dashboard.
 
----
+[![Checks](https://github.com/kawser0x/studynook/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/kawser0x/studynook/actions/workflows/checks.yml)
 
-## ✨ Key Features
+![StudyNook search page for reserving a study room](docs/preview.png)
 
-- 🔐 **Secure JWT Authentication & HTTP-Only Cookies**: Supports email/password registration and Google OAuth sign-in, persisting session tokens securely in HTTP-only cookies (`httpOnly: true`, `secure: true`, `sameSite: 'strict'`).
-- 🛡️ **Automated Time-Conflict Detection**: Real-time reservation engine checking overlapping time slots (`$gte` and `$lte`) to guarantee zero double-booking for any reserved room and date.
-- ⚙️ **Strict Owner-Only Listing Controls**: Room creators can list study spaces with customizable amenities (Whiteboard, Projector, Wi-Fi, Power Outlets, Quiet Zone, Air Conditioning). Edit and Delete controls are strictly scoped to room owners.
-- 🔍 **Advanced Multi-Criteria Search & Filtering**: Dynamically filter available study spaces on the `/rooms` page using room name search (`$regex`), amenity chips (`$in`), hourly rate range (`$gte`/`$lte`), and floor levels.
-- 📋 **Personal Reservation Dashboard (`/my-bookings`)**: View active reservations with real-time hourly cost calculation, status badges (`confirmed` in green, `cancelled` in red), and one-click cancellation with `$pull` database sync.
-- 🏢 **My Listings Management (`/my-listings`)**: A dedicated dashboard for room owners to manage, update details, or delete their listed study spaces.
-- 🎨 **Responsive Dark/Light Theme & Framer Motion**: Fully responsive layout across mobile, tablet, and desktop views with persistent dark/light theme toggles and smooth Framer Motion page transitions.
+## When do reservations overlap?
 
----
+I split the booking flow between the [room modal](src/components/BookRoomModal.jsx), which calculates a quote, and the Express API, which checks existing bookings for the selected room and date. With an existing booking from 10:00 to 12:00, these boundaries matter.
 
-## 🛠️ Tech Stack
+| Requested slot | Expected result | Reason |
+| --- | --- | --- |
+| 09:00–10:00 | Available | Ends when the existing booking begins |
+| 09:00–11:00 | Conflict | Shares the 10:00–11:00 hour |
+| 12:00–13:00 | Available | Starts when the existing booking ends |
 
-- **Framework**: Next.js 16 (App Router) & React 19
-- **Styling**: Tailwind CSS & DaisyUI 5
-- **Animations**: Framer Motion
-- **Icons**: React Icons (FaBookOpen, FaXTwitter, etc.)
-- **Authentication**: Better Auth & JWT HTTP-Only Cookies
-- **Notifications**: React Toastify
+The end time is exclusive. The overlap rule is `requestedStart < existingEnd && requestedEnd > existingStart`. A client can show valid hours, but only the API can check competing reservations. A separate read and write can still race when two people book at once.
 
----
+```mermaid
+flowchart TD
+  UI[Next.js room search] --> Form[Select date and hours]
+  Form -->|POST /bookings| API[Express API]
+  API --> DB[(MongoDB)]
+  API -->|Accepted| List[My bookings]
+  API -->|Conflict| Form
+  UI --> Auth[Better Auth]
+```
 
-## 🚀 Getting Started Locally
+## Run locally
 
-### Prerequisites
-- Node.js 18+ and npm installed
+Use Node.js 24, npm and MongoDB. Start the [companion server](https://github.com/kawser0x/studynook-server) using its setup instructions. The client and server have separate environments.
 
-### Installation
+1. Run `npm install` from this repository's root.
+2. Create an untracked `.env.local` using the values below. Match the backend URL to the port used by the API. Replace the secret and supply Google credentials for Google sign-in.
+3. Run `npm run dev`. Open [Rooms](http://localhost:3000/rooms), select a room and change the end time to see the quote update.
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/kawser0x/studynook.git
-   cd studynook
-   ```
+```dotenv
+NEXT_PUBLIC_BACKEND_URL=http://localhost:5000
+BETTER_AUTH_URL=http://localhost:3000
+NEXT_PUBLIC_BETTER_AUTH_URL=http://localhost:3000
+BETTER_AUTH_SECRET=replace-with-a-random-secret
+MONGODB_URI=mongodb://127.0.0.1:27017/studynook
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+```
 
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+The [auth adapter](src/lib/auth.js) uses the `studynook` database. After signing in, visit `/my-bookings` to manage reservations or `/my-listings` to manage rooms.
 
-3. **Configure Environment Variables (`.env`):**
-   ```env
-   NEXT_PUBLIC_BACKEND_URL=https://studynook-server.vercel.app # or http://localhost:5000
-   BETTER_AUTH_SECRET=your_auth_secret_key
-   BETTER_AUTH_URL=http://localhost:3000
-   NEXT_PUBLIC_BETTER_AUTH_URL=http://localhost:3000
-   MONGODB_URI=your_mongodb_connection_string
-   GOOGLE_CLIENT_ID=your_google_client_id
-   GOOGLE_CLIENT_SECRET=your_google_client_secret
-   ```
+## Run the checks
 
-4. **Run the development server:**
-   ```bash
-   npm run dev
-   ```
+The [time calculations](src/lib/room-time.mjs) offer whole-hour slots from 08:00 to 20:00. The [tests](tests/room-time.test.mjs) check closing time, later end times and price calculations. To check conflicts end to end, repeat the table above against a local API with a test room. Run from the repository root with Node.js 24.
 
-   Open [http://localhost:3000](http://localhost:3000) in your browser.
+```sh
+node --test tests/room-time.test.mjs
+```
 
----
+## License
 
-## 📄 License
-This project is licensed under the MIT License.
+MIT License.
