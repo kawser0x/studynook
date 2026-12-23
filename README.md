@@ -52,10 +52,12 @@ The [auth adapter](src/lib/auth.js) uses the `studynook` database. After signing
 
 ## Run the checks
 
-The [time calculations](src/lib/room-time.mjs) offer whole-hour slots from 08:00 to 20:00. The [tests](tests/room-time.test.mjs) check closing time, later end times and price calculations. To check conflicts end to end, repeat the table above against a local API with a test room. Run from the repository root with Node.js 24.
+The [form tests](tests/booking.integration.test.jsx) render the actual room modal with React Hook Form in jsdom. They select a slot, compare the displayed quote with the submitted payload and check both success and a simulated HTTP 409 conflict. The [time tests](tests/room-time.test.mjs) cover closing time and price calculations. Use the example slots above to check conflicts against the real booking API. Run from the repository root with Node.js 24.
 
 ```sh
+npm ci --ignore-scripts
 node --test tests/room-time.test.mjs
+npx --no-install vitest run
 ```
 
 ## License

@@ -24,10 +24,14 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "babel-plugin-react-compiler": "1.0.0",
     "daisyui": "^5.7.17",
     "eslint": "^9",
     "eslint-config-next": "16.3.1",
-    "tailwindcss": "^4"
+    "jsdom": "^27.4.0",
+    "tailwindcss": "^4",
+    "vitest": "^4.1.12"
   }
 }
